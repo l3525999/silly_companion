@@ -48,7 +48,12 @@ body.mini #mini{display:block;position:fixed;inset:0;z-index:40;overflow:auto;pa
 #mini-btn{position:fixed;right:12px;bottom:12px;z-index:30;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   background:#fff;border:1px solid #C7343F;color:#C7343F;text-decoration:none;font-size:16px;box-shadow:0 2px 8px #0002}
 body.mini #mini-btn{display:none}
-</style></head><body>
+</style><style>
+body.v2-play{--bg:#14171c;--surface:#1d2129;--fg:#edeaf0;--muted:#a3a6b1;--line:#333946;--accent:#d8b8a8;--accent-fg:#252127;background:#14171c;color:#edeaf0;color-scheme:dark}
+.v2-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:15px 0}.v2-head h1,.v2-head h2{margin:0}.v2-nav{display:flex;gap:8px;overflow:auto;margin-bottom:24px;padding-bottom:8px;border-bottom:1px solid var(--line,#ddd)}.v2-nav button{white-space:nowrap}.v2-nav button[aria-pressed=true]{border-bottom:2px solid #d8b8a8;font-weight:700}.v2-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0 26px}.v2-metric{border-bottom:1px solid var(--line,#ddd);padding-bottom:12px}.v2-metric b{font-size:24px}.v2-metric small,.v2-metric span,.v2-label small,.v2-field small{color:var(--muted,#999)}.v2-meter{height:4px;background:var(--line,#ddd);border-radius:8px;overflow:hidden;margin-top:8px}.v2-meter i{display:block;height:100%;background:#c59f8b;border-radius:8px}.v2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:16px}.v2-tile{display:block;width:100%;padding:0;text-align:left;border:1px solid var(--line,#ddd);border-radius:12px;overflow:hidden;background:var(--surface,#fff);color:var(--fg,#222);cursor:pointer}.v2-tile:hover{border-color:#c59f8b}.v2-visual{position:relative;aspect-ratio:3/4;background:#292e38;overflow:hidden;display:grid;place-items:center;color:#d8b8a8}.v2-visual img,.v2-visual svg{display:block;width:100%;height:100%;object-fit:cover}.v2-label{padding:12px;min-height:77px;display:grid;gap:4px}.v2-label b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.v2-label small{font-size:12px}.v2-meeting{border-style:dashed}.v2-meeting .v2-visual{background:radial-gradient(ellipse at 50% 35%,#353b49,#242831 80%)}.v2-caption{position:absolute;bottom:15px;font-size:12px;color:#e0d4cd}.v2-placeholder{text-align:center}.v2-placeholder span{display:block;font-size:34px}.v2-placeholder small{display:block;color:#a3a6b1}.v2-profile{display:grid;grid-template-columns:minmax(200px,330px) minmax(0,1fr);gap:24px;align-items:start;margin-top:16px}.v2-profile-img{border-radius:12px;cursor:pointer;touch-action:pan-y}.v2-tag{position:absolute;top:10px;left:10px;background:#14171cbb;color:white;padding:3px 8px;border-radius:6px;font-size:12px}.v2-field{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line,#ddd);padding:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}.v2-field:last-child{border:0}.v2-field .btn{flex-shrink:0}.v2-thumbs{display:flex;gap:8px;overflow:auto;margin-top:12px}.v2-thumbs button{width:60px;flex:0 0 60px;aspect-ratio:3/4;padding:0;overflow:hidden;border:1px solid var(--line,#ddd);border-radius:6px}.v2-thumbs img{width:100%;height:100%;object-fit:cover}.v2-thumbs button[aria-pressed=true]{border:2px solid #c59f8b}.v2-section{margin:25px 0 12px}.v2-feed{display:grid;gap:12px;max-width:740px}.v2-info{margin-top:20px}.v2-play .v2-grid,.v2-play .v2-profile{font-family:system-ui,sans-serif}
+@media(max-width:640px){.v2-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.v2-profile{grid-template-columns:1fr}.v2-profile-img{max-height:450px}.v2-progress{gap:8px}.v2-metric b{font-size:20px}.v2-label{padding:9px}.v2-nav{gap:3px}}
+</style>
+</head><body>
 <script>
 /* Хранилище компаньона на своём сервере (server.js) вместо db/assets артефакта claude.ai.
    Данные: data/db.json (+ копия за день), картинки: data/images/. */
@@ -57,28 +62,15 @@ body.mini #mini-btn{display:none}
   const clone = o => JSON.parse(JSON.stringify(o));
   const snap = c => { const docs = Object.keys(S[c] || {}).map(id => ({ id, exists: true, data: () => clone(S[c][id]), metadata: {} })); return { docs, size: docs.length, empty: !docs.length, docChanges: () => [] }; };
   const fire = c => (L[c] || []).forEach(f => { try { f(snap(c)); } catch (e) { console.error('[companion]', e); } });
-  const ready = fetch('api/db', { cache: 'no-store' })
-    .then(r => r.ok ? r.json() : null).then(j => { if (j && j.data) Object.assign(S, j.data); }).catch(() => {});
-  let saveT = 0;
-  function persist() {
-    clearTimeout(saveT);
-    saveT = setTimeout(async () => {
-      try {
-        const r = await fetch('api/db', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: S }) });
-        if (!r.ok) throw new Error(r.status + ' ' + await r.text());
-      } catch (e) { console.error('[companion] save failed', e); alert('Компаньон: не сохранилось (' + e.message + ')'); }
-    }, 400);
+  const ready = fetch('api/db', { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('HTTP '+r.status); const j=await r.json(); if (!j || !j.data || typeof j.data!=='object' || Array.isArray(j.data)) throw new Error('bad database'); Object.assign(S,j.data); return true; }).catch(e=>{console.error('[companion] load failed',e);return false;});
+  let tail=Promise.resolve();
+  function mutate(c,id,op,d) {
+    const job=tail.then(async()=>{if(!await ready)throw new Error('database unavailable');const prev=clone(S[c]||{});const next=clone(prev);
+      if(op==='set')next[id]=clone(d);else if(op==='update'){if(!next[id])throw {code:'not_found'};Object.assign(next[id],clone(d));}else delete next[id];
+      const data=Object.assign({},S,{[c]:next});const r=await fetch('api/db',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})});if(!r.ok)throw new Error('HTTP '+r.status);S[c]=next;setTimeout(()=>fire(c),0);
+    });tail=job.catch(()=>{});return job;
   }
-  const db = {
-    collection: c => ({
-      onSnapshot: f => { (L[c] = L[c] || []).push(f); ready.then(() => f(snap(c))); return () => { L[c] = (L[c] || []).filter(x => x !== f); }; },
-      doc: id => ({
-        set: async d => { await ready; (S[c] = S[c] || {})[id] = clone(d); persist(); setTimeout(() => fire(c), 0); },
-        update: async d => { await ready; if (!S[c] || !S[c][id]) throw { code: 'not_found' }; Object.assign(S[c][id], clone(d)); persist(); setTimeout(() => fire(c), 0); },
-        delete: async () => { await ready; if (S[c]) delete S[c][id]; persist(); setTimeout(() => fire(c), 0); },
-      }),
-    }),
-  };
+  const db={collection:c=>({onSnapshot:(f,onError)=>{(L[c]=L[c]||[]).push(f);ready.then(ok=>ok?f(snap(c)):onError&&onError());return()=>{L[c]=(L[c]||[]).filter(x=>x!==f);};},doc:id=>({set:d=>mutate(c,id,'set',d),update:d=>mutate(c,id,'update',d),delete:()=>mutate(c,id,'delete')})})};
   const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
   const file = id => /\./.test(id) ? id : id + '.png';
   const assets = {
@@ -96,10 +88,10 @@ body.mini #mini-btn{display:none}
   };
   /* картинки, перенесённые из артефакта, лежат как <id>.png */
   window.__cmpBlob = id => id ? 'images/' + file(id) : '';
-  window.claude = { use: async k => k === 'db' ? db : k === 'assets' ? assets : k === 'downloads' ? downloads : null };
+  window.claude = { use: async k => k === 'db' ? ((await ready) ? db : null) : k === 'assets' ? assets : k === 'downloads' ? downloads : null };
 })();
 </script>
-<title>Компаньон</title>
+<title>Компаньон 2.0 Alpha 1</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Cormorant+Garamond:ital,wght@0,700;1,700&family=Fredoka:wght@500;600;700&family=Great+Vibes&family=Kaushan+Script&family=Lobster+Two:ital,wght@1,700&family=M+PLUS+Rounded+1c:wght@700;800&family=Mochiy+Pop+One&family=Noto+Sans+JP:wght@900&family=Pirata+One&family=Nunito:wght@400;600;700;800;900&family=Playball&family=Quicksand:wght@600;700&family=Special+Elite&family=VT323&family=Parisienne&family=Sacramento&family=Shadows+Into+Light&family=Permanent+Marker&family=Bebas+Neue&family=Abril+Fatface&family=Dela+Gothic+One&family=Playfair+Display:ital,wght@0,700;1,700;1,900&family=Yellowtail&family=Pacifico&family=Righteous&family=Monoton&family=Oswald:wght@700&family=Montserrat:wght@800&family=Zen+Maru+Gothic:wght@700;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -4479,12 +4471,12 @@ function copy(text, btn) {
   const fail = () => openText('Скопируйте вручную', text);
   try { navigator.clipboard.writeText(text).then(ok, fail); } catch (e) { fail(); }
 }
-const LS = 'companion-ui-v1';
-const ui = (() => { let d = {}; try { d = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { d = {}; } return Object.assign({ mode: 'play', view: 'scen', scenId: null, scenTab: 'calendar', herId: null, promptId: null, galHer: 'all', gf: {}, lu: {}, pq: '', pHer: 'all', sort: null }, d); })();
+const LS = 'companion-ui-v2';
+const ui = (() => { let d = {}; try { d = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { d = {}; } return Object.assign({ mode: 'play', view: 'scen', scenId: null, scenTab: 'heroines', playTab: 'people', playProfile: null, herId: null, promptId: null, galHer: 'all', gf: {}, lu: {}, pq: '', pHer: 'all', sort: null }, d); })();
 const saveUi = () => { try { localStorage.setItem(LS, JSON.stringify(ui)); } catch (e) { /* без запоминания */ } };
 
 /* ---------- данные ---------- */
-const D = { scenarios: [], heroines: [], prompts: [], images: [], presets: [], caldays: [], stories: [] };
+const D = { scenarios: [], heroines: [], prompts: [], images: [], presets: [], entries: [], caldays: [], stories: [] };
 const loaded = {};
 let db = null, assets = null, downloads = null, mode = 'connecting';
 const scen = () => D.scenarios.find(s => s.id === ui.scenId) || D.scenarios[0] || null;
@@ -4493,9 +4485,9 @@ const promptOf = id => D.prompts.find(p => p.id === id);
 const heroOf = sid => D.heroines.find(h => h.scenarioId === sid && h.isHero) || null;
 const herosOf = sid => D.heroines.filter(h => h.scenarioId === sid && h.isHero).sort((a, b) => (a.n || 0) - (b.n || 0) || String(a.name || '').localeCompare(String(b.name || '')));
 const isClub = s => !!s && s.kind === 'club';
-const hersIn = sid => D.heroines.filter(h => h.scenarioId === sid && !h.isHero).sort((a, b) => (a.n || 0) - (b.n || 0) || a.name.localeCompare(b.name));
-const imgsOfHer = id => D.images.filter(i => i.heroineId === id).sort(byNew);
-const imgsOfPrompt = id => D.images.filter(i => i.promptId === id).sort(byNew);
+const hersIn = sid => D.heroines.filter(h => h.scenarioId === sid).sort((a, b) => (a.n || 0) - (b.n || 0) || String(a.name || '').localeCompare(String(b.name || '')));
+const imgsOfHer = id => D.images.filter(i => i.assetId && (i.heroineId === id || (i.heroineIds || []).includes(id))).sort(byNew);
+const imgsOfPrompt = id => D.images.filter(i => i.assetId && i.promptId === id).sort(byNew);
 const byNew = (a, b) => (b.createdAt || '').localeCompare(a.createdAt || '');
 const thumbSrc = im => blobUrl(im.thumbId || im.assetId);
 
@@ -4682,19 +4674,23 @@ async function uploadFiles(files, ctx) {
       }
       if (pid && !her) { const p = promptOf(pid); if (p) her = p.heroineId || null; }
       const m = meta || {};
-      const iid = uid('i'); made.push(iid);
-      await write('images', iid, { assetId: big.id, thumbId: small ? small.id : null, name: f.name, sizeBytes: big.sizeBytes, w: th.w, h: th.h, promptId: pid, heroineId: her, seed: m.seed ?? null, steps: m.steps ?? null, cfg: m.cfg ?? null, sampler: m.sampler || '', scheduler: m.scheduler || '', model: m.model || '', loras: m.loras || [], upscale: m.upscale || '', hasMeta: !!meta, driveUrl: '', createdAt: now() });
+      const iid = uid('i');
+      const saved = await write('images', iid, { scenarioId: (herOf(her) || {}).scenarioId || ctx.scenarioId || (scen() || {}).id || null, assetId: big.id, thumbId: small ? small.id : null, name: f.name, sizeBytes: big.sizeBytes, w: th.w, h: th.h, promptId: pid, heroineId: her, seed: m.seed ?? null, steps: m.steps ?? null, cfg: m.cfg ?? null, sampler: m.sampler || '', scheduler: m.scheduler || '', model: m.model || '', loras: m.loras || [], upscale: m.upscale || '', hasMeta: !!meta, driveUrl: '', createdAt: now() });
+      if (!saved) { await assets.delete(big.id); if (small) await assets.delete(small.id); throw new Error('save failed'); }
+      made.push(iid);
+      if (ctx.play && her) await v2Entry((herOf(her) || {}).scenarioId, 'art', 'Добавлен арт «' + f.name + '»', her, iid);
     } catch (e) {
       toast(e && e.code === 'too_large' ? f.name + ': больше 20 МБ' : e && e.code === 'quota_or_state' ? 'Место для изображений закончилось' : f.name + ': не загрузилось');
     }
     upState.done++; render();
   }
-  upState = null; render(); toast('Загружено'); return made;
+  upState = null; render(); toast(made.length ? 'Загружено: ' + made.length : 'Нет загруженных изображений'); return made;
 }
 
 /* ---------- навигация ---------- */
 function renderNav() {
   const items = D.scenarios.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(s => ({ k: 'scen:' + s.id, t: s.name || 'Сценарий' }));
+  if (ui.mode === 'play') items.push({ k: 'add', t: '+' });
   if (ui.mode !== 'play') items.push({ k: 'add', t: '+' }, { k: 'prompts', t: 'Промпты' }, { k: 'gallery', t: 'Галерея' }, { k: 'cards', t: 'Карточки' }, { k: 'export', t: 'Экспорт' });
   $('mode-sw').innerHTML = [['play', 'Игра'], ['work', 'Мастерская']].map(([k, l]) => '<button type="button" data-mode="' + k + '" aria-pressed="' + (ui.mode === k) + '">' + l + '</button>').join('');
   const cur = ui.view === 'scen' ? 'scen:' + (scen() || {}).id : ui.view;
@@ -4703,14 +4699,14 @@ function renderNav() {
 $('mode-sw').addEventListener('click', e => {
   const b = e.target.closest('[data-mode]'); if (!b || b.dataset.mode === ui.mode) return;
   if (edit) { toast('Сначала сохраните или отмените правку анкеты'); return; }
-  ui.mode = b.dataset.mode; if (ui.mode === 'play') ui.view = 'scen'; galSel = null; seatMv = null; saveUi(); render(); window.scrollTo(0, 0);
+  ui.mode = b.dataset.mode; if (ui.mode === 'play') { ui.view = 'scen'; ui.playProfile = null; } galSel = null; seatMv = null; saveUi(); render(); window.scrollTo(0, 0);
 });
 $('nav').addEventListener('click', e => {
   const b = e.target.closest('[data-nav]'); if (!b) return; const k = b.dataset.nav;
   if (edit) { toast('Сначала сохраните или отмените правку анкеты'); return; }
   if (k === 'add') { openScenSettings(null); return; }
   galSel = null;
-  if (k.startsWith('scen:')) { ui.view = 'scen'; ui.scenId = k.slice(5); } else ui.view = k;
+  if (k.startsWith('scen:')) { ui.view = 'scen'; ui.scenId = k.slice(5); ui.playProfile = null; ui.herId = null; ui.playTab = 'people'; } else ui.view = k;
   saveUi(); render(); window.scrollTo(0, 0);
 });
 
@@ -4721,8 +4717,9 @@ function renderScen() {
   if (!s) return '<div class="card empty"><b>Сценариев пока нет</b><p>Создайте первый сценарий, чтобы добавить героинь.</p><button class="btn pri" data-act="new-scen">Создать сценарий</button></div>';
   ui.scenId = s.id;
   const hs = hersIn(s.id);
+  if (ui.mode === 'play') return v2Play(s);
   const head = '<div class="scen-head"><div><span class="lab">' + (ui.mode === 'play' ? 'Сценарий' : 'Мастерская · сценарий') + '</span><h1>' + esc(s.name) + '</h1></div><span class="sp"></span>';
-  if (ui.mode !== 'play') return head + '<button class="btn ghost" data-act="scen-settings">Настройки сценария</button></div>' + renderAbout(s) + renderHeroines(s, hs);
+  if (ui.mode !== 'play') return head + '<button class="btn ghost" data-act="scen-settings">Настройки сценария</button></div>' + renderAbout(s) + v2Workshop(s, hs);
   const club = isClub(s), tabs = club ? [['club', 'Клуб'], ['class', 'Класс'], ['lineup', 'Медосмотр']] : [['calendar', 'Журнал'], ['class', 'Класс'], ['lineup', 'Медосмотр']];
   if (!tabs.some(x => x[0] === ui.scenTab)) ui.scenTab = tabs[0][0];
   let h = head + '<div class="seg" role="group" aria-label="Вид">' + tabs.map(([k, l]) => '<button type="button" data-scentab="' + k + '" aria-pressed="' + (ui.scenTab === k) + '">' + l + '</button>').join('') + '</div></div>';
@@ -5342,6 +5339,7 @@ function faceOf(h) {
 }
 function faceStyle(f, S) { const k = S / (2 * f.r * f.h); return 'background-image:url(' + blobUrl(f.assetId) + ');background-size:' + (f.w * k).toFixed(1) + 'px ' + (f.h * k).toFixed(1) + 'px;background-position:' + (-(f.cx * f.w - f.r * f.h) * k).toFixed(1) + 'px ' + (-(f.cy * f.h - f.r * f.h) * k).toFixed(1) + 'px'; }
 function faceHtml(h, S) {
+  const avatar = v2Arts(h)[0]; if (avatar) return '<img class="face" alt="" src="' + esc(thumbSrc(avatar)) + '" style="width:' + S + 'px;height:' + S + 'px;object-fit:cover">';
   const f = faceOf(h), c = (h.meta || {}).hairHex || '#ccc';
   return '<i class="face" aria-hidden="true" style="width:' + S + 'px;height:' + S + 'px;' + (f ? faceStyle(f, S) + ';box-shadow:0 0 0 ' + (S > 40 ? 3 : 1.5) + 'px ' + esc(c) : 'background:' + esc(c)) + '"></i>';
 }
@@ -5618,7 +5616,7 @@ function gfSelect(key, label, opts) {
 }
 function renderGallery() {
   const hers = D.heroines.slice().sort((a, b) => (a.n || 0) - (b.n || 0));
-  const all = D.images.slice().sort(byNew), imgs = galFilter(all), g = ui.gf || {};
+  const all = D.images.filter(i => i.assetId).sort(byNew), imgs = galFilter(all), g = ui.gf || {};
   const uniq = (arr, f) => { const m = new Map(); arr.forEach(i => f(i).forEach(k => m.set(k, (m.get(k) || 0) + 1))); return [...m.keys()]; };
   const models = uniq(galFilter(all, 'model'), i => [i.model || 'none']);
   const loras = uniq(galFilter(all, 'lora'), i => loraNames(i).length ? loraNames(i) : ['none']);
@@ -5746,10 +5744,10 @@ function openImage(id) {
     '<label class="fld"><span class="lab">Промпт</span><select id="iv-prompt"><option value="">Без промпта</option>' + D.prompts.map(x => '<option value="' + x.id + '"' + (x.id === i.promptId ? ' selected' : '') + '>' + esc(x.title || 'Без названия') + '</option>').join('') + '</select></label>' +
     '<label class="fld"><span class="lab">Ссылка на Google Drive, необязательно</span><input type="url" id="iv-drive" value="' + esc(i.driveUrl || '') + '" placeholder="https://drive.google.com/…"></label>' +
     '<div class="row"><button class="btn pri" data-act="iv-save">Сохранить</button>' + (p ? '<button class="btn" data-act="iv-open-prompt">Открыть промпт</button>' : '') + (i.driveUrl ? '<a class="btn" href="' + esc(i.driveUrl) + '" target="_blank" rel="noopener">Drive</a>' : '') + '</div>' +
-    '<div class="row">' + (i.seed != null ? '<button class="btn" data-act="iv-seed">Копировать seed</button>' : '') + (h && i.w && i.h ? '<button class="btn" data-act="iv-face">Сделать портретом</button>' : '') + '<span class="sp"></span>' + (assets ? '<button class="btn danger" data-act="iv-del">Удалить</button>' : '') + '</div></div></div></div>');
+    '<div class="row">' + (i.seed != null ? '<button class="btn" data-act="iv-seed">Копировать seed</button>' : '') + (h && i.assetId ? '<button class="btn" data-v2="cover" data-id="' + esc(i.id) + '">Сделать аватаром</button>' : '') + '<span class="sp"></span>' + (assets ? '<button class="btn danger" data-act="iv-del">Удалить</button>' : '') + '</div></div></div></div>');
 }
 function openScenSettings(id) {
-  const s = id ? clone(D.scenarios.find(x => x.id === id)) : { name: '', summary: '', fields: clone((D.scenarios[0] || {}).fields || DEFAULT_FIELDS), scales: clone((D.scenarios[0] || {}).scales || []), exportTpl: (D.scenarios[0] || {}).exportTpl || '', overview: ['age', 'height'] };
+  const s = id ? clone(D.scenarios.find(x => x.id === id)) : { name: '', summary: '', fields: clone((D.scenarios[0] || {}).fields || DEFAULT_FIELDS), scales: clone((D.scenarios[0] || {}).scales || []), exportTpl: (D.scenarios[0] || {}).exportTpl || '{name}\n{age|Возраст: }\n{height|Рост: }\n{traits|Черты: }', overview: ['age', 'height'] };
   holdRender = true; scenDraft = { id, data: s, confirm: false };
   drawScenSettings();
 }
@@ -5762,19 +5760,16 @@ function drawScenSettings() {
   openModal('<div class="dlg-head"><h2>' + (scenDraft.id ? 'Настройки сценария' : 'Новый сценарий') + '</h2><span class="sp"></span><button class="btn ghost" data-close>Отмена</button><button class="btn pri" data-act="scen-save">Сохранить</button></div><div class="dlg-body">' +
     '<label class="fld"><span class="lab">Название</span><input type="text" id="ss-name" value="' + esc(s.name) + '"></label>' +
     '<label class="fld"><span class="lab">Описание сценария</span><textarea id="ss-sum" rows="4">' + esc(s.summary || '') + '</textarea></label>' +
-    '<label class="fld"><span class="lab">Тип игры</span><select id="ss-kind"><option value="duty"' + (isClub(s) ? '' : ' selected') + '>Дежурства: журнал и лотерея</option><option value="club"' + (isClub(s) ? ' selected' : '') + '>Клуб: доска набора и индекс клуба, до трёх героев</option></select></label>' +
+    '<label class="fld"><span class="lab">Планируемое количество персонажей (необязательно)</span><input type="number" min="1" max="200" id="ss-planned" placeholder="Без ограничения" value="' + esc(s.plannedCharacters || '') + '"></label>' +
     '<div class="fld"><div class="row"><span class="lab">Поля анкеты: ключ, подпись, раздел, тип</span><span class="sp"></span><button class="btn ghost" data-act="ss-add-field">+ Поле</button></div><div style="display:grid;gap:6px" id="ss-fields">' +
     s.fields.map((f, i) => '<div class="tpl-f"><input type="text" data-sf="' + i + '" data-k="key" value="' + esc(f.key) + '" aria-label="Ключ"><input type="text" data-sf="' + i + '" data-k="label" value="' + esc(f.label) + '" aria-label="Подпись"><select data-sf="' + i + '" data-k="sec" aria-label="Раздел">' + secOpt(f.sec) + '</select><select data-sf="' + i + '" data-k="type" aria-label="Тип">' + typOpt(f.type) + '</select><button class="btn ghost" data-act="ss-del-field" data-i="' + i + '" aria-label="Убрать поле">×</button></div>').join('') + '</div></div>' +
     '<label class="fld"><span class="lab">Шкалы 1–5: по строке «ключ | название | коротко | 1; 2; 3; 4; 5»</span><textarea id="ss-scales" class="code" rows="5">' + esc((s.scales || []).map(x => [x.key, x.label, x.short || x.label, (x.values || []).join('; ')].join(' | ')).join('\n')) + '</textarea></label>' +
-    '<div class="fld"><div class="row"><span class="lab">Счётчики: эмодзи и название</span><span class="sp"></span><button class="btn ghost" data-act="ss-add-cnt">+ Счётчик</button></div><div style="display:grid;gap:6px">' + (s.counters || []).map((c, i) => '<div class="ss-c"><input type="text" data-sc="' + i + '" data-k="emoji" value="' + esc(c.emoji || '') + '" aria-label="Эмодзи" maxlength="8"><input type="text" data-sc="' + i + '" data-k="label" value="' + esc(c.label || '') + '" aria-label="Название" placeholder="Например, Сцены"><button class="btn ghost" data-act="ss-del-cnt" data-i="' + i + '" aria-label="Убрать счётчик">×</button></div>').join('') + ((s.counters || []).length ? '' : '<p class="muted" style="font-size:12px">Счётчиков пока нет. Значения у героинь сохраняются, даже если счётчик переименовать.</p>') + '</div></div>' +
-    '<div class="fld"><div class="row"><span class="lab">Журнал: типы дней (эмодзи, название, цвет, правило)</span><span class="sp"></span><button class="btn ghost" data-act="ss-add-dt">+ Тип дня</button></div><div style="display:grid;gap:6px">' + (s.dayTypes || []).map((c, i) => '<div class="ss-c dt"><input type="text" data-sdt="' + i + '" data-k="emoji" value="' + esc(c.emoji || '') + '" aria-label="Эмодзи" maxlength="8"><input type="text" data-sdt="' + i + '" data-k="label" value="' + esc(c.label || '') + '" aria-label="Название" placeholder="Например, First Taste Monday"><input type="color" data-sdt="' + i + '" data-k="color" value="' + esc(c.color || '#F6C1CB') + '" aria-label="Цвет" style="width:44px;padding:2px"><button class="btn ghost" data-act="ss-del-dt" data-i="' + i + '" aria-label="Убрать тип">×</button><input type="text" data-sdt="' + i + '" data-k="rule" value="' + esc(c.rule || '') + '" aria-label="Правило дня" placeholder="Правило дня, например: конфеты Шинохары-сэнсэй"></div>').join('') + '</div>' +
-    '<div class="row" style="gap:12px;flex-wrap:wrap"><label class="row" style="gap:8px"><span class="lab">Календарь начинается с</span><select id="ss-calm" style="width:auto">' + CAL_ALL.map(x => '<option value="' + x[3] + '"' + (((s.calMonth || 5) === x[3]) ? ' selected' : '') + '>' + x[0] + '</option>').join('') + '</select></label><label class="row" style="gap:8px"><span class="lab">1-е число это</span><select id="ss-cal0" style="width:auto">' + WDL.map((w, i) => '<option value="' + i + '"' + ((s.calStart || 0) === i ? ' selected' : '') + '>' + w + '</option>').join('') + '</select></label></div></div>' +
     '<label class="fld"><span class="lab">Шаблон Lorebook: {ключ} подставляет поле, {ключ|текст} добавляет текст перед непустым полем, {scales} даёт строку шкал. Строка, где все поля пустые, пропускается.</span><textarea id="ss-tpl" class="code" rows="12">' + esc(s.exportTpl || '') + '</textarea></label>' +
     (scenDraft.id ? '<div class="row"><button class="btn danger" data-act="scen-del">' + (scenDraft.confirm ? 'Точно удалить сценарий? Героини тоже удалятся' : 'Удалить сценарий') + '</button></div>' : '') + '</div>');
 }
 function collectScen() {
   const s = scenDraft.data, m = $('modal'); if (!m) return;
-  s.name = $('ss-name').value.trim(); s.summary = $('ss-sum').value; if ($('ss-kind')) s.kind = $('ss-kind').value === 'club' ? 'club' : 'duty';
+  s.name = $('ss-name').value.trim(); s.summary = $('ss-sum').value; if ($('ss-planned')) { const n = Number($('ss-planned').value); s.plannedCharacters = Number.isInteger(n) && n > 0 ? Math.min(n, 200) : null; }
   m.querySelectorAll('[data-sf]').forEach(el => { s.fields[+el.dataset.sf][el.dataset.k] = el.value.trim(); });
   s.dayTypes = s.dayTypes || []; m.querySelectorAll('[data-sdt]').forEach(el => { s.dayTypes[+el.dataset.sdt][el.dataset.k] = el.value.trim(); }); if ($('ss-cal0')) s.calStart = +$('ss-cal0').value; if ($('ss-calm')) { const nm = +$('ss-calm').value; s.calMonth = nm; }
   s.counters = s.counters || []; m.querySelectorAll('[data-sc]').forEach(el => { s.counters[+el.dataset.sc][el.dataset.k] = el.value.trim(); });
@@ -5790,11 +5785,12 @@ function openPresets() {
 /* ---------- отрисовка ---------- */
 function render() {
   renderNav();
-  if (!loaded.scenarios && mode !== 'off') { $('main').innerHTML = '<div class="card empty">Загружаю…</div>'; return; }
-  const banner = mode === 'off' ? '<p class="banner" style="margin-bottom:14px">Хранилище недоступно в этом окне. Откройте компаньон по ссылке в claude.ai, чтобы видеть и сохранять данные.</p>' : '';
+  if (!loaded.scenarios && mode !== 'off' && mode !== 'err') { $('main').innerHTML = '<div class="card empty">Загружаю…</div>'; return; }
+  const banner = mode === 'off' || mode === 'err' ? '<p class="banner" style="margin-bottom:14px">Хранилище недоступно. Проверьте подключение к серверу и перезагрузите страницу.</p>' : '';
   const a = document.activeElement, keepId = a && a.id, pos = a && a.selectionStart;
   if (ui.mode === 'play' && ui.view !== 'scen') ui.view = 'scen';
   const v = ui.view;
+  document.body.classList.toggle('v2-play', ui.mode === 'play');
   const lh = $('lab-host');
   if (v === 'cards' && ui.cardMode !== 'album') { lh.hidden = false; syncBar(); ensureLab(); } else lh.hidden = true;
   $('main').innerHTML = banner + (v === 'prompts' ? renderPrompts() : v === 'gallery' ? renderGallery() : v === 'cards' ? renderCards() : v === 'export' ? renderExport() : renderScen());
@@ -5846,7 +5842,7 @@ document.addEventListener('click', async e => {
   switch (act) {
     case 'new-scen': openScenSettings(null); break;
     case 'scen-settings': openScenSettings(s.id); break;
-    case 'new-her': { const id = uid('h'), n = hersIn(s.id).reduce((m, h) => Math.max(m, h.n || 0), 0) + 1; edit = { id, isNew: true, data: { id, scenarioId: s.id, n, name: '', nick: '', kanji: '', kana: '', archetype: '', status: '', f: {}, scales: {}, meta: {} } }; ui.herId = id; ui.scenTab = 'heroines'; render(); break; }
+    case 'new-her': { const id = uid('h'), n = hersIn(s.id).reduce((m, h) => Math.max(m, h.n || 0), 0) + 1; edit = { id, isNew: true, data: { id, scenarioId: s.id, n, name: '', nick: '', kanji: '', kana: '', archetype: '', status: '', f: {}, scales: {}, meta: {} } }; ui.herId = id; ui.scenTab = 'heroines'; if (ui.mode === 'play') { ui.playTab = 'people'; ui.playProfile = id; } render(); break; }
     case 'edit-row': ui.herId = d.id; ui.scenTab = 'heroines'; edit = { id: d.id, data: clone(herOf(d.id)) }; saveUi(); render(); window.scrollTo(0, 0); break;
     case 'ref-up': { const h = herOf(ui.herId); refFor = ui.herId; refSlot = curOut(h); $('file-ref').click(); break; }
     case 'ref-del': { const h = herOf(ui.herId), k = curOut(h), key = h.id + ':' + k; if (refDel !== key) { refDel = key; render(); return; } refDel = null; const o = outfitsOf(h), r = o[k]; o[k] = null; if (await saveOutfits(h, o)) { try { await assets.delete(r.assetId); } catch (er) { /* уже удалён */ } toast('Арт убран'); } break; }
@@ -5900,12 +5896,12 @@ document.addEventListener('click', async e => {
     case 'pt-del': { const h = herOf(d.id); if (!h) break; const T = (h.tests || []).slice(); T.splice(+b.dataset.i, 1); write('heroines', h.id, { tests: T }, true); break; }
     case 'preg-off': { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Точно снять?'; return; } const h = herOf(d.id); if (h) write('heroines', h.id, { preg: null, f: Object.assign({}, h.f || {}, { pregnancy: 'no' }) }, true); break; }
     case 'edit-her': edit = { id: ui.herId, data: clone(herOf(ui.herId)) }; render(); break;
-    case 'cancel-edit': edit = null; render(); break;
-    case 'save-her': { collectEdit(); const h = edit.data; if (!h.name) { toast('Укажите имя'); return; } const ageN = parseInt((h.f || {}).age, 10); if (!isNaN(ageN) && ageN < 18) { toast('Возраст героини должен быть 18 или больше'); return; } const id = h.id; const body = Object.assign({}, h); delete body.id; delete body._draft; body.updatedAt = now(); if (await write('heroines', id, body)) { edit = null; toast('Анкета сохранена'); render(); } break; }
-    case 'del-her': if (!edit.confirmDel) { collectEdit(); edit.confirmDel = true; render(); return; } if (edit.isNew || await remove('heroines', edit.id)) { edit = null; ui.herId = null; render(); } break;
+    case 'cancel-edit': if (edit && edit.isNew) { ui.playProfile = null; ui.herId = null; } edit = null; render(); break;
+    case 'save-her': { collectEdit(); const h = edit.data; if (!h.name) { toast('Укажите имя'); return; } const ageN = parseInt((h.f || {}).age, 10); if (!isNaN(ageN) && ageN < 18) { toast('Возраст героини должен быть 18 или больше'); return; } const id = h.id; const body = Object.assign({}, h); delete body.id; delete body._draft; body.updatedAt = now(); const wasNew = edit.isNew; if (await write('heroines', id, body)) { edit = null; if (wasNew) { if (ui.mode === 'play') ui.playProfile = id; await v2Entry(h.scenarioId, 'character', 'Новое знакомство: ' + h.name, id); } saveUi(); toast('Анкета сохранена'); render(); } break; }
+    case 'del-her': if (!edit.confirmDel) { collectEdit(); edit.confirmDel = true; render(); return; } if (edit.isNew || await remove('heroines', edit.id)) { edit = null; ui.herId = null; ui.playProfile = null; saveUi(); render(); } break;
     case 'her-prompt': { const h = herOf(ui.herId); pEdit = { id: uid('p'), isNew: true, dirty: true, data: { title: (h.nick || h.name) + ' · новый', heroineId: h.id, scenarioId: h.scenarioId, positive: '', negative: '', model: (D.prompts.find(p => p.model) || {}).model || '', clip: '', vae: '', loras: [], seed: null, steps: null, cfg: null, sampler: '', scheduler: '', width: null, height: null, upscale: '', notes: '', fav: false } }; ui.view = 'prompts'; ui.promptId = null; saveUi(); render(); break; }
     case 'her-lore': copy(lorebook(s, herOf(ui.herId)), b); break;
-    case 'her-upload': upCtx = { heroineId: ui.herId }; $('file-png').click(); break;
+    case 'her-upload': upCtx = { heroineId: ui.herId, scenarioId: s.id, play: ui.mode === 'play' }; $('file-png').click(); break;
     case 'new-prompt': pEdit = { id: uid('p'), isNew: true, dirty: true, data: { title: 'Новый промпт', heroineId: ui.pHer !== 'all' && ui.pHer !== 'none' ? ui.pHer : null, positive: '', negative: '', model: (D.prompts.find(p => p.model) || {}).model || '', clip: '', vae: '', loras: [], seed: null, steps: null, cfg: null, sampler: '', scheduler: '', width: null, height: null, upscale: '', notes: '', fav: false } }; render(); break;
     case 'save-prompt': { collectPrompt(); const p = pEdit.data, body = Object.assign({}, p); delete body.id; const h = herOf(p.heroineId); body.scenarioId = h ? h.scenarioId : null; body.sig = sigOf(p); body.updatedAt = now(); if (!body.createdAt) body.createdAt = now(); if (await write('prompts', pEdit.id, body)) { pEdit.dirty = false; pEdit.isNew = false; ui.promptId = pEdit.id; saveUi(); toast('Промпт сохранён'); render(); } break; }
     case 'dup-prompt': { collectPrompt(); const data = clone(pEdit.data); delete data.id; delete data.createdAt; data.title = (data.title || '') + ' (копия)'; pEdit = { id: uid('p'), isNew: true, dirty: true, data }; render(); break; }
@@ -5946,7 +5942,7 @@ document.addEventListener('click', async e => {
       try {
         const blob = await lab.blob(2), th = await makeThumb(blob), nm = (lab.name() || 'card').replace(/\s+/g, '_') + '-card.png';
         const big = await assets.upload(blob, { type: 'image/png' }), small = th.blob ? await assets.upload(th.blob) : null;
-        await write('images', uid('i'), { kind: 'card', albumId: cardAlb || null, assetId: big.id, thumbId: small ? small.id : null, name: nm, sizeBytes: big.sizeBytes, w: th.w, h: th.h, promptId: null, heroineId: cardHer || null, seed: null, steps: null, cfg: null, sampler: '', scheduler: '', model: '', loras: [], upscale: '', hasMeta: true, driveUrl: '', createdAt: now() });
+        await write('images', uid('i'), { scenarioId: (herOf(cardHer) || {}).scenarioId || (scen() || {}).id || null, kind: 'card', albumId: cardAlb || null, assetId: big.id, thumbId: small ? small.id : null, name: nm, sizeBytes: big.sizeBytes, w: th.w, h: th.h, promptId: null, heroineId: cardHer || null, seed: null, steps: null, cfg: null, sampler: '', scheduler: '', model: '', loras: [], upscale: '', hasMeta: true, driveUrl: '', createdAt: now() });
         toast('Карточка сохранена в галерею');
       } catch (er) { toast(er && er.code === 'quota_or_state' ? 'Место для изображений закончилось' : 'Не удалось сохранить карточку'); }
       cardBusy = false; render(); break;
@@ -5954,7 +5950,7 @@ document.addEventListener('click', async e => {
     case 'ps-add': { const id = uid('ps'); await write('presets', id, { kind: 'quality', name: 'Новый пресет', text: '' }); setTimeout(openPresets, 300); break; }
     case 'ps-del': if (await remove('presets', d.id)) setTimeout(openPresets, 300); break;
     case 'ps-save': { const m = $('modal'), map = {}; m.querySelectorAll('[data-ps]').forEach(el => { (map[el.dataset.ps] = map[el.dataset.ps] || {})[el.dataset.k] = el.value; }); for (const id of Object.keys(map)) { const cur = D.presets.find(x => x.id === id); if (cur && (cur.kind !== map[id].kind || cur.name !== map[id].name || cur.text !== map[id].text)) await write('presets', id, map[id], true); } toast('Пресеты сохранены'); closeModal(); break; }
-    case 'iv-save': { const id = viewImg.id, her = $('iv-her').value || null, pid = $('iv-prompt').value || null, drv = $('iv-drive').value.trim(); if (drv && !/^https:\/\//.test(drv)) { toast('Ссылка должна начинаться с https://'); return; } const upd = { heroineId: her, promptId: pid, driveUrl: drv }; if ($('iv-alb')) upd.albumId = $('iv-alb').value || null; if (await write('images', id, upd, true)) { toast('Сохранено'); closeModal(); } break; }
+    case 'iv-save': { const id = viewImg.id, her = $('iv-her').value || null, pid = $('iv-prompt').value || null, drv = $('iv-drive').value.trim(); if (drv && !/^https:\/\//.test(drv)) { toast('Ссылка должна начинаться с https://'); return; } const upd = { heroineId: her, scenarioId: (herOf(her) || {}).scenarioId || (D.images.find(x => x.id === id) || {}).scenarioId || (scen() || {}).id || null, promptId: pid, driveUrl: drv }; if ($('iv-alb')) upd.albumId = $('iv-alb').value || null; if (await write('images', id, upd, true)) { toast('Сохранено'); closeModal(); } break; }
     case 'iv-open-prompt': { const i = D.images.find(x => x.id === viewImg.id); closeModal(); ui.view = 'prompts'; ui.promptId = i.promptId; pEdit = null; saveUi(); render(); break; }
     case 'iv-seed': { const i = D.images.find(x => x.id === viewImg.id); copy(String(i.seed), b); break; }
     case 'iv-del': { if (!viewImg.confirm) { viewImg.confirm = true; b.textContent = 'Точно удалить навсегда?'; return; } const i = D.images.find(x => x.id === viewImg.id); try { await assets.delete(i.assetId); if (i.thumbId) await assets.delete(i.thumbId); } catch (er) { /* файл уже удалён */ } await remove('images', i.id); for (const h of D.heroines.filter(h => h.cover === i.id)) await write('heroines', h.id, { cover: null }, true); toast('Арт удалён'); closeModal(); break; }
@@ -6050,55 +6046,6 @@ document.addEventListener('dragleave', e => { const dz = e.target.closest && e.t
 document.addEventListener('drop', e => { const dz = e.target.closest && e.target.closest('#drop'); if (!dz) return; e.preventDefault(); dz.classList.remove('over'); uploadFiles(e.dataTransfer.files, { heroineId: ui.galHer !== 'all' && ui.galHer !== 'none' ? ui.galHer : null }); });
 window.addEventListener('beforeunload', e => { if ((pEdit && pEdit.dirty) || edit) { e.preventDefault(); e.returnValue = ''; } });
 
-/* Мини-режим (адрес с #mini): дежурные дня с фигурой без фона и параметрами, для узкого окна рядом с чатом. */
-function miniFig(h, maxW, maxH) {
-  const o = outfitsOf(h), r = o.find(x => x && x.assetId);
-  if (!r) return '<div class="mn-sil" style="height:' + maxH + 'px">' + esc((h.nick || h.name || '?').slice(0, 1)) + '</div>';
-  if (!r.fig) setTimeout(() => ensureFigs(h.id, o.indexOf(r)), 0);
-  const W = r.w || 1600, H = r.h || 900, all = r.fig || thirds(), f = all[0], nx = all[1];
-  const fw = f.x1 - f.x0, fh = f.y1 - f.y0, ex = Math.max(fw * .2, fh * H / W * .08);
-  const bx0 = Math.max(0, f.x0 - ex), bx1 = Math.min(1, nx ? (f.x1 + nx.x0) / 2 : 1, f.x1 + ex), by0 = Math.max(0, f.y0 - fh * .03);
-  const k = Math.min(maxH / Math.max(1, (f.y1 - by0) * H), maxW / Math.max(1, (bx1 - bx0) * W));
-  const cut = r.keepBg ? null : cutState(r.assetId); if (cut === 'wait') { cutQueue.add(r.assetId); setTimeout(runCuts, 0); }
-  const src = cut && cut !== 'wait' ? cut : blobUrl(r.assetId);
-  return '<div class="mn-fig' + (cut && cut !== 'wait' ? ' cut' : '') + '"' + (cut === 'wait' ? ' data-cut="' + r.assetId + '"' : '') + ' role="img" aria-label="' + esc(h.name) + '" style="width:' + Math.round((bx1 - bx0) * W * k) + 'px;height:' + Math.round((f.y1 - by0) * H * k) + 'px;background-image:url(' + src + ');background-size:' + Math.round(W * k) + 'px ' + Math.round(H * k) + 'px;background-position:' + Math.round(-bx0 * W * k) + 'px ' + Math.round(-by0 * H * k) + 'px"></div>';
-}
-function miniBar(label, v) { return '<div class="mn-bar"><span>' + label + '</span><i><i style="width:' + Math.max(0, Math.min(100, v)) + '%"></i></i><b>' + v + '%</b></div>'; }
-function renderMini() {
-  let box = document.getElementById('mini'); if (!box) { box = document.createElement('div'); box.id = 'mini'; document.body.appendChild(box); }
-  const s = scen(); if (!s) { box.innerHTML = '<p class="mn-empty">Сценарий не загружен</p>'; return; }
-  const T = todayInfo(s), o = T ? T.o : null, dk = T ? T.k : null;
-  const club = typeof isClub === 'function' && isClub(s);
-  const list = club ? hersIn(s.id).filter(h => (h.club || {}).boy).map(h => ({ h, live: null })) : T ? T.her.map(id => ({ h: herOf(id), live: null })).filter(x => x.h) : [];
-  const n = list.length, maxH = n > 1 ? 250 : 380;
-  const card = ({ h, live }) => {
-    const F = h.f || {}, ht = String(F.height || '').match(/\d{2,3}/), kg = String(F.weight || '').match(/\d+/);
-    const p = o != null ? phaseAt(s, h, o) : null, pw = pregWeek(s, h), duty = dutyOf(s, h.id);
-    const ph = isPreg(h) ? ik('preg') + ' беременна' + (pw ? ', ' + pw + ' нед.' : '') : p && PH[p.k] ? PH[p.k][0] + ' ' + PH[p.k][2] : '';
-    const rows = [['Рост', ht ? ht[0] + ' см' : ''], ['Вес', kg ? kg[0] + ' кг' : ''], ['BWH', String(F.bwh || '').trim()], ['Cup', String(F.cup || '').trim()]].filter(r => r[1]);
-    return '<article class="mn-card' + (p && p.k === 'ovu' && !isPreg(h) ? ' ovu' : '') + '" data-her="' + h.id + '">' +
-      '<div class="mn-figbox">' + miniFig(h, 150, maxH) + '</div>' +
-      '<div class="mn-info"><div class="mn-nm">' + hanko(h, true) + '<div><b>' + esc(h.nick || h.name) + '</b><small>' + esc(h.name || '') + '</small></div>' + (h.rating ? '<em class="mn-rt">' + h.rating + '</em>' : '') + '</div>' +
-      (ph ? '<div class="mn-ph">' + ph + '</div>' : '') +
-      '<dl>' + rows.map(r => '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + (club ? '' : '<dt>Дежурств</dt><dd>' + duty + '</dd>') + '</dl>' +
-      (live ? (live.arousal != null ? miniBar('♥', live.arousal) : '') + (live.composure != null ? miniBar('理', live.composure) : '') +
-        '<div class="mn-live">' + [live.panties ? 'Бельё: ' + esc(live.panties) : '', live.creampies != null ? 'CP ×' + live.creampies : '', live.conception && live.conception !== '—' ? 'Зачатие: ' + esc(live.conception) : ''].filter(Boolean).map(x => '<span>' + x + '</span>').join('') + '</div>' : '') +
-      '</div></article>';
-  };
-  const tl = T && T.t ? (T.t.emoji ? T.t.emoji + ' ' : '') + (T.t.label || '') : '';
-  const head = dk ? '<header class="mn-hd"><b>' + dk.split('-')[0] + '月' + dk.split('-')[1] + '日</b><span>' + esc(tl) + '</span><a class="mn-full" href="#" title="Полный компаньон">⤢</a></header>' : '';
-  box.innerHTML = head + (list.length ? list.map(card).join('') : (club ? '<p class="mn-empty">Здесь появятся девушки, которыми занимается кто-то из героев: выберите героя на доске клуба.</p>' : '<p class="mn-empty">На сегодня дежурных нет. Они появятся после лотереи или записи в журнал.</p>'));
-}
-function setMini(on) { document.body.classList.toggle('mini', on); if (on) renderMini(); }
-window.addEventListener('hashchange', () => setMini(location.hash === '#mini'));
-document.addEventListener('click', e => {
-  const c = e.target.closest('#mini .mn-card');
-  if (c) { history.replaceState(null, '', location.pathname); setMini(false); ui.view = 'scen'; render(); openCard(c.dataset.her); }
-});
-{ const b = document.createElement('a'); b.id = 'mini-btn'; b.href = '#mini'; b.title = 'Мини-режим'; b.textContent = '◧'; document.body.appendChild(b); }
-/* данные изменились: мини-окно обновляется вместе с основным */
-for (const c of ['scenarios', 'heroines', 'caldays']) window.claude.use('db').then(db => db.collection(c).onSnapshot(() => { if (document.body.classList.contains('mini')) setTimeout(renderMini, 0); }));
-setTimeout(() => setMini(location.hash === '#mini'), 0);
 
 /* Пост Slutify, сохранённый из чата ST раньше (только просмотр в окне дня). */
 function storyOf(s, k) { return D.stories.find(x => x.id === calDocId(s.id, k)) || null; }
@@ -6113,6 +6060,83 @@ function storyHtml(s, k) {
     (p.likes ? '<div class="sty-lk">❤️ ' + esc(p.likes) + '</div>' : '') + '</div>' : '';
   return '<div class="fld"><span class="lab">Пост дня в Slutify · из чата</span><div class="sty">' + post + '</div></div>';
 }
+
+
+/* ---------- Companion 2.0 Alpha 1: shared store, new play UI ---------- */
+let v2Photo = null, v2Touch = null, v2SwipeUntil = 0, v2Busy = false;
+function v2Arts(h) {
+  return imgsOfHer(h.id).sort((a,b) => Number(b.id === h.cover) - Number(a.id === h.cover) || byNew(a,b));
+}
+function v2Fields(s) { return (s.fields || []).filter(f => f.key !== 'keys' && f.key !== 'base' && f.sec !== 'images' && !['name','nick','kanji','kana','archetype'].includes(f.key)); }
+function v2Value(h,f) { return fmt(fval(h,f.key),f.type).trim(); }
+function v2Count(s,h) { return v2Fields(s).filter(f => v2Value(h,f)).length; }
+function v2Bar(n,d) { return '<div class="v2-meter"><i style="width:'+(d?Math.min(100,n/d*100):0)+'%"></i></div>'; }
+function v2Metric(label,n,d) { return '<div class="v2-metric"><small>'+esc(label)+'</small><div><b>'+n+'</b>'+(d==null?'':' <span>/ '+d+'</span>')+'</div>'+(d?v2Bar(n,d):'')+'</div>'; }
+function v2Img(i,cls) { return '<img class="'+(cls||'')+'" src="'+esc(blobUrl(i.assetId))+'" alt="'+esc(i.title||i.name||'Арт')+'" loading="lazy">'; }
+function v2Placeholder(text,mark) { return '<div class="v2-placeholder"><span aria-hidden="true">'+(mark||'◈')+'</span><small>'+esc(text)+'</small></div>'; }
+function v2Meeting() { return '<button class="v2-tile v2-meeting" data-act="new-her"><div class="v2-visual"><svg viewBox="0 0 240 320" aria-hidden="true"><circle cx="120" cy="113" r="77" fill="none" stroke="currentColor" opacity=".15"/><path d="M75 132Q54 66 90 48Q128 25 162 56Q192 80 165 147L180 211H60Z" fill="currentColor" opacity=".12"/><ellipse cx="120" cy="115" rx="39" ry="49" fill="currentColor" opacity=".18"/><path d="M97 156L95 185Q53 195 36 246L22 320H218L204 246Q187 195 145 185L143 156Z" fill="currentColor" opacity=".16"/><text x="120" y="130" text-anchor="middle" fill="currentColor" font-size="37">?</text></svg><span class="v2-caption">Встреча впереди</span></div><div class="v2-label"><b>Новое знакомство</b><small>＋ Добавить в игру</small></div></button>'; }
+function v2ArtTile(i) { return '<button class="v2-tile" data-img="'+esc(i.id)+'"><div class="v2-visual">'+v2Img(i)+'</div><div class="v2-label"><b>'+esc(i.title||i.name||'Арт')+'</b><small>'+esc((herOf(i.heroineId)||{}).name||'Арт сценария')+'</small></div></button>'; }
+function v2ScenarioArts(s) { return D.images.filter(i=>i.assetId && (i.scenarioId===s.id || (!i.scenarioId && (herOf(i.heroineId)||{}).scenarioId===s.id))).sort(byNew); }
+function v2Play(s) {
+  const hs=hersIn(s.id), arts=v2ScenarioArts(s).filter(i=>i.kind!=='card'), tabs=[['people','Персонажи'],['gallery','Галерея'],['album','Альбом'],['diary','Дневник']];
+  if (!tabs.some(t=>t[0]===ui.playTab)) ui.playTab='people';
+  const head='<div class="v2-head"><div><span class="lab">Игра · 2.0 Alpha 1</span><h1>'+esc(s.name)+'</h1></div><button class="btn ghost" data-act="scen-settings">Настройки</button></div><div class="v2-nav">'+tabs.map(([k,t])=>'<button class="btn ghost" data-v2="tab" data-key="'+k+'" aria-pressed="'+(ui.playTab===k)+'">'+t+'</button>').join('')+'</div>';
+  if(edit && edit.data.scenarioId===s.id) return head+renderSheetEdit(s,edit.data);
+  if(ui.playTab==='gallery'||ui.playTab==='album') {
+    const cards=ui.playTab==='album', list=v2ScenarioArts(s).filter(i=>cards?i.kind==='card':i.kind!=='card');
+    return head+'<div class="v2-head"><h2>'+(cards?'Альбом':'Галерея')+'</h2><button class="btn ghost" data-v2="work" data-key="'+(cards?'cards':'gallery')+'">Открыть в Мастерской</button></div>'+(list.length?'<div class="v2-grid">'+list.map(v2ArtTile).join('')+'</div>':'<div class="card empty">Пока нет '+(cards?'карточек':'артов')+'.</div>')+'<p class="muted v2-info">'+(cards?'Награды и разблокировка — Alpha 3.':'Шаблоны, категории и очередь генераций — Alpha 2.')+'</p>';
+  }
+  if(ui.playTab==='diary') { const list=D.entries.filter(e=>e.scenarioId===s.id).sort(byNew); return head+'<div class="v2-head"><h2>Дневник</h2><button class="btn pri" data-v2="note">+ Заметка</button></div>'+(list.length?'<div class="v2-feed">'+list.map(e=>'<article class="card pad"><b>'+esc(e.text)+'</b>'+(e.heroineId&&herOf(e.heroineId)?'<div class="muted">'+esc(herOf(e.heroineId).name)+'</div>':'')+(e.imageId&&D.images.some(i=>i.id===e.imageId&&i.assetId)?'<button class="btn ghost" data-img="'+esc(e.imageId)+'">Посмотреть арт</button>':'')+'</article>').join('')+'</div>':'<div class="card empty">Здесь появятся знакомства, открытия и заметки.</div>'); }
+  const h=hs.find(h=>h.id===ui.playProfile); if(h) {ui.herId=h.id;return head+v2Profile(s,h);}
+  const total=v2Fields(s).length*hs.length, n=hs.reduce((a,h)=>a+v2Count(s,h),0), goal=s.plannedCharacters?Math.max(s.plannedCharacters,hs.length):null;
+  return head+'<div class="v2-head"><h2>Персонажи</h2><button class="btn pri" data-act="new-her">＋ Добавить в игру</button></div><div class="v2-progress">'+v2Metric('Знакомства',hs.length,goal)+v2Metric('Параметры',n,total||null)+v2Metric('Арты',arts.length,null)+'</div><div class="v2-grid">'+hs.map(h=>{const a=v2Arts(h)[0],d=v2Fields(s).length,k=v2Count(s,h);return '<button class="v2-tile" data-v2="profile" data-id="'+esc(h.id)+'"><div class="v2-visual">'+(a?v2Img(a):v2Placeholder('Портрет впереди','◎'))+'</div><div class="v2-label"><b>'+esc(h.name)+'</b><small>'+k+' / '+d+' параметров · '+v2Arts(h).length+' артов</small>'+v2Bar(k,d)+'</div></button>';}).join('')+Array.from({length:Math.max(0,(goal||0)-hs.length)},v2Meeting).join('')+(!hs.length&&!goal?v2Meeting():'')+'</div>';
+}
+function v2Profile(s,h,work=false) {
+  const aa=v2Arts(h), a=aa.find(i=>i.id===v2Photo)||aa[0], k=a?aa.indexOf(a):0, fs=work?(s.fields||[]):v2Fields(s);
+  const fields=fs.map((f,i)=>{const v=v2Value(h,f);return '<div class="v2-field"><div><small>'+esc(f.label||f.key)+'</small><div>'+esc(v||'Неизвестно')+'</div></div>'+(work?'':'<button class="btn ghost" data-v2="field" data-id="'+esc(h.id)+'" data-key="'+esc(f.key)+'">'+(v?'Изменить':'Узнать')+'</button>')+'</div>';}).join('');
+  return (!work?'<button class="btn ghost" data-v2="back">← Все персонажи</button>':'')+'<div class="v2-profile"><div><div class="v2-visual v2-profile-img" id="v2-profile-picture" '+(a?'data-v2="image" data-id="'+esc(a.id)+'" role="button" tabindex="0"':'')+'>'+(a?v2Img(a):v2Placeholder('Портрет впереди','◎'))+(a&&a.id===h.cover?'<span class="v2-tag">Аватар</span>':'')+'</div><div class="row" style="justify-content:space-between;margin:9px 0"><button class="btn ghost" data-v2="step" data-key="-1" '+(aa.length<2?'disabled':'')+' aria-label="Предыдущий арт">‹</button><span class="muted">'+(aa.length?(k+1)+' / '+aa.length:'Нет артов')+'</span><button class="btn ghost" data-v2="step" data-key="1" '+(aa.length<2?'disabled':'')+' aria-label="Следующий арт">›</button></div><div class="row" style="flex-wrap:wrap">'+(a&&a.id!==h.cover?'<button class="btn ghost" data-v2="cover" data-id="'+esc(a.id)+'">Сделать аватаром</button>':'')+'<button class="btn pri" data-act="her-upload">Загрузить арт</button></div><div class="v2-thumbs">'+aa.map(i=>'<button data-v2="photo" data-id="'+esc(i.id)+'" aria-label="'+esc(i.name||'Арт')+'" aria-pressed="'+(i===a)+'">'+v2Img(i)+'</button>').join('')+'</div></div><div><div class="v2-head"><h2>'+esc(h.name)+'</h2><div class="row" style="flex-wrap:wrap"><button class="btn ghost" data-act="her-lore">Lorebook</button>'+(work?'<button class="btn" data-act="her-prompt">Новый промпт</button>':'')+'<button class="btn" data-act="edit-her">Изменить анкету</button></div></div><div class="card pad"><div class="row"><b>Анкета</b><span class="sp"></span><span class="muted">'+v2Count(s,h)+' / '+v2Fields(s).length+'</span></div>'+v2Bar(v2Count(s,h),v2Fields(s).length)+fields+'</div></div></div><h3 class="v2-section">Личная галерея</h3>'+(aa.length?'<div class="v2-grid">'+aa.map(v2ArtTile).join('')+'</div>':'<div class="card empty">Здесь появятся изображения персонажа.</div>');
+}
+function v2Workshop(s,hs) {
+  if(edit&&edit.data.scenarioId===s.id) return renderSheetEdit(s,edit.data);
+  const h=hs.find(h=>h.id===ui.herId)||hs[0]; ui.herId=h?h.id:null;
+  return '<div class="split"><aside class="side"><div class="row"><span class="lab">Персонажи · '+hs.length+'</span><span class="sp"></span><button class="btn ghost" data-act="new-her">+ Добавить</button></div><div class="list">'+hs.map(x=>'<button class="who" data-her="'+esc(x.id)+'" aria-current="'+(x===h)+'">'+faceHtml(x,24)+'<b>'+esc(x.name)+'</b></button>').join('')+'</div></aside><div style="min-width:0">'+(h?v2Profile(s,h,true):'<div class="card empty">Добавьте персонажа.</div>')+'</div></div>';
+}
+async function v2Entry(sid,kind,text,hid,imageId) {
+  if(!sid)return false;
+  return write('entries',uid('e'),{scenarioId:sid,kind,text,heroineId:hid||null,imageId:imageId||null,createdAt:now()});
+}
+function v2FieldEdit(s,h,key) {
+  const f=v2Fields(s).find(f=>f.key===key);if(!f)return;
+  const old=fval(h,key), val=f.type==='pairs'&&Array.isArray(old)?old.map(p=>p[0]+': '+p[1]).join('\n'):fmt(old,f.type);
+  holdRender=true;
+  openModal('<div class="dlg-head"><h2>'+esc(f.label||key)+'</h2><span class="sp"></span><button class="btn ghost" data-close>Отмена</button></div><div class="dlg-body"><label class="fld"><span class="lab">'+(f.type==='pairs'?'По строке ключ: значение':f.type==='list'?'Через запятую':'Значение')+'</span><textarea rows="4" id="v2-value">'+esc(val)+'</textarea></label><button class="btn pri" data-v2="field-save" data-id="'+esc(h.id)+'" data-key="'+esc(key)+'">Сохранить</button></div>',true);
+}
+function v2Parse(t,v){v=v.trim();return t==='list'?v.split(',').map(x=>x.trim()).filter(Boolean):t==='pairs'?v.split('\n').map(l=>{const i=l.indexOf(':');return i>0?[l.slice(0,i).trim(),l.slice(i+1).trim()]:null;}).filter(p=>p&&p[0]&&p[1]):v;}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-v2]');if(!b)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(v2Busy)return;
+  const d=b.dataset,s=scen(),h=herOf(d.id),a=D.images.find(i=>i.id===d.id);
+  if(edit && ['tab','profile','back','work'].includes(d.v2)){toast('Сначала сохраните или отмените правку анкеты');return;}
+  if(d.v2==='tab'){ui.playTab=d.key;ui.playProfile=null;v2Photo=null;saveUi();render();return;}
+  if(d.v2==='profile'){ui.playProfile=d.id;ui.herId=d.id;v2Photo=null;saveUi();render();return;}
+  if(d.v2==='back'){ui.playProfile=null;v2Photo=null;saveUi();render();return;}
+  if(d.v2==='work'){ui.mode='work';ui.view=d.key;saveUi();render();return;}
+  if(d.v2==='photo'){v2Photo=d.id;render();return;}
+  if(d.v2==='image'){if(Date.now()>v2SwipeUntil)openImage(d.id);return;}
+  if(d.v2==='step'){const h=herOf(ui.herId);if(!h)return;const aa=v2Arts(h),k=aa.findIndex(i=>i.id===v2Photo);if(aa.length){v2Photo=aa[((k<0?0:k)+Number(d.key)+aa.length)%aa.length].id;render();}return;}
+  if(d.v2==='field'&&h&&s){v2FieldEdit(s,h,d.key);return;}
+  if(d.v2==='note'){holdRender=true;openModal('<div class="dlg-head"><h2>Новая заметка</h2><span class="sp"></span><button class="btn ghost" data-close>Отмена</button></div><div class="dlg-body"><textarea id="v2-note" rows="5" placeholder="Что хочется запомнить?"></textarea><button class="btn pri" data-v2="note-save">Сохранить</button></div>',true);return;}
+  v2Busy=true;b.disabled=true;
+  try {
+    if(d.v2==='cover'&&a&&a.assetId){const p=herOf(ui.herId)||herOf(a.heroineId);const owner=p&&v2Arts(p).some(i=>i.id===a.id)?p:herOf(a.heroineId);if(owner&&await write('heroines',owner.id,{cover:a.id},true)){v2Photo=a.id;closeModal();render();toast('Аватар обновлён');}}
+    if(d.v2==='field-save'&&h&&s){const f=v2Fields(s).find(x=>x.key===d.key);if(!f)return;const value=v2Parse(f.type,$('v2-value').value),old=v2Value(h,f);if(f.key==='age'&&parseInt(value,10)<18){toast('Возраст персонажа должен быть 18 или больше');return;}const values=Object.assign({},h.f,{[f.key]:value});if(await write('heroines',h.id,{f:values,updatedAt:now()},true)){if(!old&&fmt(value,f.type).trim())await v2Entry(s.id,'field','Узнан параметр «'+(f.label||f.key)+'»: '+fmt(value,f.type),h.id);closeModal();render();toast('Анкета обновлена');}}
+    if(d.v2==='note-save'&&s){const t=$('v2-note').value.trim();if(t&&await v2Entry(s.id,'note',t)){closeModal();render();toast('Заметка сохранена');}}
+  }finally{v2Busy=false;b.disabled=false;}
+},true);
+document.addEventListener('touchstart',e=>{if(e.target.closest('#v2-profile-picture'))v2Touch=e.changedTouches[0].clientX;},{passive:true});
+document.addEventListener('touchend',e=>{if(v2Touch==null)return;const dx=e.changedTouches[0].clientX-v2Touch;v2Touch=null;if(Math.abs(dx)>40){v2SwipeUntil=Date.now()+350;const h=herOf(ui.herId),aa=h?v2Arts(h):[],k=aa.findIndex(i=>i.id===v2Photo);if(aa.length>1){v2Photo=aa[((k<0?0:k)+(dx<0?1:-1)+aa.length)%aa.length].id;render();}}},{passive:true});
+document.addEventListener('keydown',e=>{if(e.target.id==='v2-profile-picture'&&e.key==='Enter'){e.target.click();return;}if($('modal')||edit||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||'')||!['ArrowLeft','ArrowRight'].includes(e.key))return;const el=document.querySelector('[data-v2="step"][data-key="'+(e.key==='ArrowRight'?'1':'-1')+'"]');if(el&&!el.disabled){e.preventDefault();el.click();}});
 
 render(); startDb();
 })();
