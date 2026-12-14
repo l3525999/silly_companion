@@ -6,15 +6,22 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const ROOT = __dirname;
-const DATA = path.resolve(process.env.COMPANION_DATA || path.join(ROOT, 'data'));
+const DATA = path.resolve(process.env.COMPANION_DATA || path.join(ROOT, 'data-v2'));
 const IMG = path.join(DATA, 'images'), BAK = path.join(DATA, 'backups'), DB = path.join(DATA, 'db.json');
-const PORT = +process.env.COMPANION_PORT || 8787;
+const PORT = +process.env.COMPANION_PORT || 8788;
 const HOST = process.env.COMPANION_HOST || '127.0.0.1';
 const PASS = process.env.COMPANION_PASSWORD || '';
 const KEEP = 30; // дневных копий
 const NAME = /^[A-Za-z0-9_\-.]{1,120}$/;
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 
+// v2 не использует существующую базу v1, даже при случайном указании её каталога.
+if (fs.existsSync(DB)) {
+  try {
+    const current = JSON.parse(fs.readFileSync(DB, 'utf8'));
+    if (current.version !== 2) throw new Error('В каталоге находится база другой версии. Укажите отдельный COMPANION_DATA для v2.');
+  } catch (e) { console.error(e.message); process.exit(1); }
+}
 for (const d of [DATA, IMG, BAK]) fs.mkdirSync(d, { recursive: true });
 
 function writeAtomic(file, data) {
@@ -31,7 +38,7 @@ function backup(text, tag) {
 }
 
 function saveDb(data) {
-  const text = JSON.stringify({ app: 'companion', version: 1, savedAt: new Date().toISOString(), data });
+  const text = JSON.stringify({ app: 'companion', version: 2, savedAt: new Date().toISOString(), data });
   writeAtomic(DB, text);
   backup(text);
 }
@@ -101,7 +108,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET') return send(res, 200, fs.existsSync(DB) ? fs.readFileSync(DB) : '{"data":{}}', 'application/json');
       if (req.method === 'PUT') {
         const j = JSON.parse((await body(req, 50e6)).toString('utf8'));
-        if (!j || typeof j.data !== 'object') return send(res, 400, 'no data');
+        if (!j || !j.data || typeof j.data !== 'object' || Array.isArray(j.data)) return send(res, 400, 'no data');
         saveDb(j.data);
         return send(res, 200, 'ok');
       }
